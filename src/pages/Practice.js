@@ -29,6 +29,11 @@ const Practice = () => {
     const [formError, setFormError] = useState("");
     const [submitting, setSubmitting] = useState(false);
 
+    const [editingId, setEditingId] = useState(null);
+    const [deleteMessage, setDeleteMessage] = useState("");
+    const [deleteError, setDeleteError] = useState("");
+    const [deletingId, setDeletingId] = useState(null);
+
     useEffect(() => {
         fetch(API_URL)
             .then((response) => {
@@ -41,6 +46,7 @@ const Practice = () => {
                 if (!Array.isArray(data)) {
                     throw new Error("Invalid server response.");
                 }
+
                 setExercises(data);
                 setError("");
             })
@@ -102,6 +108,37 @@ const Practice = () => {
         return "";
     };
 
+    // Open the edit form
+    const handleEdit = (exercise) => {
+        setEditingId(exercise._id);
+
+        setForm({
+            title: exercise.title,
+            level: exercise.level,
+            text: exercise.text,
+            img_name: exercise.img_name || "",
+            notes: (exercise.notes || []).join("\n")
+        });
+
+        setFormMessage("");
+        setFormError("");
+        setDeleteMessage("");
+        setDeleteError("");
+
+        document
+            .getElementById("practice-form")
+            ?.scrollIntoView({ behavior: "smooth" });
+    };
+
+    // Cancel editing
+    const handleCancel = () => {
+        setEditingId(null);
+        setForm({ ...emptyForm });
+        setFormMessage("");
+        setFormError("");
+    };
+
+    // Add or edit an exercise
     const handleSubmit = async (event) => {
         event.preventDefault();
 
@@ -115,7 +152,7 @@ const Practice = () => {
             return;
         }
 
-        const newExercise = {
+        const exerciseData = {
             title: form.title.trim(),
             level: form.level,
             text: form.text.trim(),
@@ -126,37 +163,124 @@ const Practice = () => {
                 .filter(Boolean)
         };
 
+        const isEditing = editingId !== null;
+
         setSubmitting(true);
 
         try {
-            const response = await fetch(API_URL, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(newExercise)
-            });
+            const response = await fetch(
+                isEditing
+                    ? `${API_URL}/${editingId}`
+                    : API_URL,
+                {
+                    method: isEditing ? "PUT" : "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(exerciseData)
+                }
+            );
 
             const result = await response.json();
 
             if (!response.ok || !result.success) {
                 throw new Error(
-                    result.message || "Could not add exercise."
+                    result.message || "Could not save exercise."
                 );
             }
 
-            setExercises((previous) => [
-                ...previous,
-                result.exercise
-            ]);
+            if (isEditing) {
+                setExercises((previous) =>
+                    previous.map((exercise) =>
+                        exercise._id === editingId
+                            ? result.exercise
+                            : exercise
+                    )
+                );
+
+                setSelectedExercise((previous) =>
+                    previous?._id === editingId
+                        ? result.exercise
+                        : previous
+                );
+
+                setFormMessage(
+                    "Practice exercise updated successfully!"
+                );
+            } else {
+                setExercises((previous) => [
+                    ...previous,
+                    result.exercise
+                ]);
+
+                setFormMessage(
+                    "Practice exercise added successfully!"
+                );
+            }
 
             setLevel(result.exercise.level);
+            setEditingId(null);
             setForm({ ...emptyForm });
-            setFormMessage("Practice exercise added successfully!");
+
         } catch (err) {
             setFormError(err.message);
         } finally {
             setSubmitting(false);
+        }
+    };
+
+    // Delete an exercise
+    const handleDelete = async (exercise) => {
+        const confirmed = window.confirm(
+            `Are you sure you want to delete "${exercise.title}"?`
+        );
+
+        if (!confirmed) return;
+
+        setDeleteMessage("");
+        setDeleteError("");
+        setDeletingId(exercise._id);
+
+        try {
+            const response = await fetch(
+                `${API_URL}/${exercise._id}`,
+                {
+                    method: "DELETE"
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "Could not delete exercise."
+                );
+            }
+
+            setExercises((previous) =>
+                previous.filter(
+                    (item) => item._id !== exercise._id
+                )
+            );
+
+            setSelectedExercise((previous) =>
+                previous?._id === exercise._id
+                    ? null
+                    : previous
+            );
+
+            if (editingId === exercise._id) {
+                handleCancel();
+            }
+
+            setDeleteMessage(
+                "Practice exercise deleted successfully!"
+            );
+
+        } catch (err) {
+            setDeleteError(err.message);
+        } finally {
+            setDeletingId(null);
         }
     };
 
@@ -201,7 +325,20 @@ const Practice = () => {
                 ))}
             </div>
 
+            {deleteMessage && (
+                <p className="practice-success" role="status">
+                    {deleteMessage}
+                </p>
+            )}
+
+            {deleteError && (
+                <p className="error-message" role="alert">
+                    {deleteError}
+                </p>
+            )}
+
             <div id="practice-list" className="practice-grid">
+
                 {loading && <p>Loading practice exercises...</p>}
 
                 {error && (
@@ -222,23 +359,59 @@ const Practice = () => {
                             <button
                                 type="button"
                                 className="practice-card-open"
-                                onClick={() => setSelectedExercise(exercise)}
+                                onClick={() =>
+                                    setSelectedExercise(exercise)
+                                }
                                 aria-label={`View details for ${exercise.title}`}
                             >
                                 View Details: {exercise.title}
                             </button>
 
                             <PracticeExercise exercise={exercise} />
+
+                            <div className="practice-card-actions">
+                                <button
+                                    type="button"
+                                    className="practice-edit-button"
+                                    disabled={
+                                        submitting || deletingId !== null
+                                    }
+                                    onClick={() => handleEdit(exercise)}
+                                >
+                                    Edit
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className="practice-delete-button"
+                                    disabled={
+                                        submitting || deletingId !== null
+                                    }
+                                    onClick={() => handleDelete(exercise)}
+                                >
+                                    {deletingId === exercise._id
+                                        ? "Deleting..."
+                                        : "Delete"}
+                                </button>
+                            </div>
                         </div>
                     ))}
             </div>
 
-            <section className="practice-add-section">
-                <h2>Add a New Practice Exercise</h2>
+            <section
+                id="practice-form"
+                className="practice-add-section"
+            >
+                <h2>
+                    {editingId !== null
+                        ? "Edit Practice Exercise"
+                        : "Add a New Practice Exercise"}
+                </h2>
 
                 <p>
-                    Create your own note-taking challenge and
-                    share it with other learners!
+                    {editingId !== null
+                        ? "Update the information for this exercise."
+                        : "Create your own note-taking challenge and share it with other learners!"}
                 </p>
 
                 <form
@@ -248,6 +421,7 @@ const Practice = () => {
                     <label htmlFor="exercise-title">
                         Exercise Title
                     </label>
+
                     <input
                         id="exercise-title"
                         name="title"
@@ -263,6 +437,7 @@ const Practice = () => {
                     <label htmlFor="exercise-level">
                         Difficulty Level
                     </label>
+
                     <select
                         id="exercise-level"
                         name="level"
@@ -277,6 +452,7 @@ const Practice = () => {
                     <label htmlFor="exercise-text">
                         Practice Text
                     </label>
+
                     <textarea
                         id="exercise-text"
                         name="text"
@@ -291,6 +467,7 @@ const Practice = () => {
                     <label htmlFor="exercise-image">
                         Image Path (Optional)
                     </label>
+
                     <input
                         id="exercise-image"
                         name="img_name"
@@ -303,12 +480,15 @@ const Practice = () => {
                     <label htmlFor="exercise-notes">
                         Important Notes (Optional)
                     </label>
+
                     <textarea
                         id="exercise-notes"
                         name="notes"
                         value={form.notes}
                         onChange={handleChange}
-                        placeholder={"Enter one note per line\nExample: Appointment at 9:30 AM"}
+                        placeholder={
+                            "Enter one note per line\nExample: Appointment at 9:30 AM"
+                        }
                         rows={4}
                     />
 
@@ -327,12 +507,27 @@ const Practice = () => {
                     <button
                         type="submit"
                         className="practice-submit-button"
-                        disabled={submitting}
+                        disabled={
+                            submitting || deletingId !== null
+                        }
                     >
                         {submitting
-                            ? "Adding Exercise..."
+                            ? "Saving Exercise..."
+                            : editingId !== null
+                            ? "Save Changes"
                             : "Add Practice Exercise"}
                     </button>
+
+                    {editingId !== null && (
+                        <button
+                            type="button"
+                            className="practice-cancel-button"
+                            onClick={handleCancel}
+                            disabled={submitting}
+                        >
+                            Cancel Edit
+                        </button>
+                    )}
                 </form>
             </section>
 
@@ -369,10 +564,15 @@ const Practice = () => {
                         {selectedExercise.notes?.length > 0 && (
                             <>
                                 <h3>Important Notes</h3>
+
                                 <ul>
-                                    {selectedExercise.notes.map((note, index) => (
-                                        <li key={index}>{note}</li>
-                                    ))}
+                                    {selectedExercise.notes.map(
+                                        (note, index) => (
+                                            <li key={index}>
+                                                {note}
+                                            </li>
+                                        )
+                                    )}
                                 </ul>
                             </>
                         )}
@@ -386,4 +586,3 @@ const Practice = () => {
 };
 
 export default Practice;
-

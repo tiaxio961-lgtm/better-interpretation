@@ -253,3 +253,133 @@
         grid-template-columns: 1fr;
     }
 }
+
+
+.practice-card-actions {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    margin-top: 20px;
+    padding-top: 15px;
+    border-top: 2px solid #d9e5dc;
+}
+
+/* Shared Button Styling */
+
+.practice-edit-button,
+.practice-delete-button,
+.practice-cancel-button {
+    padding: 12px 25px;
+    border-radius: 20px;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+/* Edit Button */
+
+.practice-edit-button {
+    flex: 1;
+    background: #8caf98;
+    color: white;
+    border: 2px solid #8caf98;
+}
+
+.practice-edit-button:hover {
+    background: #719b80;
+    border-color: #719b80;
+}
+
+/* Delete Button */
+
+.practice-delete-button {
+    flex: 1;
+    background: #eef4f0;
+    color: var(--primary-blue);
+    border: 2px solid #8caf98;
+}
+
+.practice-delete-button:hover {
+    background: #d9e5dc;
+    border-color: #719b80;
+}
+
+/* Cancel Edit Button */
+
+.practice-cancel-button {
+    width: 100%;
+    background: white;
+    color: var(--primary-blue);
+    border: 2px solid #8caf98;
+}
+
+.practice-cancel-button:hover {
+    background: #d9e5dc;
+}
+
+/* Disabled Buttons */
+
+.practice-edit-button:disabled,
+.practice-delete-button:disabled,
+.practice-cancel-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Keyboard Accessibility */
+
+.practice-card-actions button:focus-visible,
+.practice-cancel-button:focus-visible {
+    outline: 2px solid var(--primary-blue);
+    outline-offset: 3px;
+}
+
+/* Success Messages */
+
+.practice-page > .practice-success {
+    max-width: 850px;
+    margin: 20px auto;
+    box-sizing: border-box;
+}
+
+/* Error Messages */
+
+.practice-page > .error-message {
+    max-width: 850px;
+    margin: 20px auto;
+    color: #a52a2a;
+    background: #fff0f0;
+    border: 2px solid #dba0a0;
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+/* Edit Form Scrolling */
+
+#practice-form {
+    scroll-margin-top: 100px;
+}
+
+/* Mobile Responsive */
+
+@media (max-width: 600px) {
+    .practice-card-actions {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .practice-edit-button,
+    .practice-delete-button,
+    .practice-cancel-button {
+        width: 100%;
+    }
+
+    .practice-page > .practice-success,
+    .practice-page > .error-message {
+        margin: 15px 10px;
+    }
+}
