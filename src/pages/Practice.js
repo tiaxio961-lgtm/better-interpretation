@@ -1,6 +1,5 @@
-
 import ContactForm from "../components/ContactForm";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import PracticeExercise from "../components/PracticeExercise";
 import { Tooltip } from "react-tooltip";
 import "react-tooltip/dist/react-tooltip.css";
@@ -8,6 +7,12 @@ import "./Practice.css";
 
 const API_URL =
     "https://hello-world-server-q0ic.onrender.com/api/practice";
+
+const SERVER_URL =
+    "https://hello-world-server-q0ic.onrender.com";
+
+const imageUrl = (name) =>
+    name ? `${SERVER_URL}/${name.replace(/^\/+/, "")}` : "";
 
 const emptyForm = {
     title: "",
@@ -34,12 +39,43 @@ const Practice = () => {
     const [deleteError, setDeleteError] = useState("");
     const [deletingId, setDeletingId] = useState(null);
 
+    const [image, setImage] = useState(null);
+    const [preview, setPreview] = useState("");
+    const imageInput = useRef(null);
+
+    useEffect(() => {
+        if (!image) {
+            setPreview("");
+            return;
+        }
+
+        const url = URL.createObjectURL(image);
+        setPreview(url);
+
+        return () => URL.revokeObjectURL(url);
+    }, [image]);
+
+    const resetImage = () => {
+        setImage(null);
+
+        if (imageInput.current) {
+            imageInput.current.value = "";
+        }
+    };
+
+    const handleImageChange = (event) => {
+        setImage(event.target.files[0] || null);
+        setFormError("");
+        setFormMessage("");
+    };
+
     useEffect(() => {
         fetch(API_URL)
             .then((response) => {
                 if (!response.ok) {
                     throw new Error("Could not load exercises.");
                 }
+
                 return response.json();
             })
             .then((data) => {
@@ -105,11 +141,32 @@ const Practice = () => {
             return "Practice text must be at least 10 characters.";
         }
 
+        if (!image && !form.img_name) {
+            return "Please select a picture.";
+        }
+
+        if (
+            image &&
+            ![
+                "image/jpeg",
+                "image/png",
+                "image/webp",
+                "image/gif"
+            ].includes(image.type)
+        ) {
+            return "Please select a JPG, PNG, WEBP or GIF image.";
+        }
+
+        if (image && image.size > 5 * 1024 * 1024) {
+            return "Picture must be 5 MB or smaller.";
+        }
+
         return "";
     };
 
     // Open the edit form
     const handleEdit = (exercise) => {
+        resetImage();
         setEditingId(exercise._id);
 
         setForm({
@@ -134,6 +191,7 @@ const Practice = () => {
     const handleCancel = () => {
         setEditingId(null);
         setForm({ ...emptyForm });
+        resetImage();
         setFormMessage("");
         setFormError("");
     };
@@ -152,16 +210,26 @@ const Practice = () => {
             return;
         }
 
-        const exerciseData = {
-            title: form.title.trim(),
-            level: form.level,
-            text: form.text.trim(),
-            img_name: form.img_name.trim(),
-            notes: form.notes
-                .split("\n")
-                .map((note) => note.trim())
-                .filter(Boolean)
-        };
+        const exerciseData = new FormData();
+
+        exerciseData.append("title", form.title.trim());
+        exerciseData.append("level", form.level);
+        exerciseData.append("text", form.text.trim());
+        exerciseData.append("img_name", form.img_name.trim());
+
+        exerciseData.append(
+            "notes",
+            JSON.stringify(
+                form.notes
+                    .split("\n")
+                    .map((note) => note.trim())
+                    .filter(Boolean)
+            )
+        );
+
+        if (image) {
+            exerciseData.append("img", image);
+        }
 
         const isEditing = editingId !== null;
 
@@ -174,10 +242,7 @@ const Practice = () => {
                     : API_URL,
                 {
                     method: isEditing ? "PUT" : "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(exerciseData)
+                    body: exerciseData
                 }
             );
 
@@ -207,6 +272,7 @@ const Practice = () => {
                 setFormMessage(
                     "Practice exercise updated successfully!"
                 );
+
             } else {
                 setExercises((previous) => [
                     ...previous,
@@ -221,6 +287,7 @@ const Practice = () => {
             setLevel(result.exercise.level);
             setEditingId(null);
             setForm({ ...emptyForm });
+            resetImage();
 
         } catch (err) {
             setFormError(err.message);
@@ -465,17 +532,32 @@ const Practice = () => {
                     />
 
                     <label htmlFor="exercise-image">
-                        Image Path (Optional)
+                        {editingId !== null
+                            ? "Replace Picture (Optional)"
+                            : "Upload Picture"}
                     </label>
 
                     <input
                         id="exercise-image"
-                        name="img_name"
-                        type="text"
-                        value={form.img_name}
-                        onChange={handleChange}
-                        placeholder="images/notetake.png"
+                        name="img"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        ref={imageInput}
+                        onChange={handleImageChange}
+                        required={!form.img_name}
                     />
+
+                    {(preview || form.img_name) && (
+                        <img
+                            src={preview || imageUrl(form.img_name)}
+                            alt="Exercise preview"
+                            style={{
+                                maxWidth: "300px",
+                                width: "100%",
+                                height: "auto"
+                            }}
+                        />
+                    )}
 
                     <label htmlFor="exercise-notes">
                         Important Notes (Optional)
@@ -558,6 +640,18 @@ const Practice = () => {
                         <span className="practice-level-label">
                             {selectedExercise.level}
                         </span>
+
+                        {selectedExercise.img_name && (
+                            <img
+                                src={imageUrl(selectedExercise.img_name)}
+                                alt={selectedExercise.title}
+                                style={{
+                                    maxWidth: "300px",
+                                    width: "100%",
+                                    height: "auto"
+                                }}
+                            />
+                        )}
 
                         <p>{selectedExercise.text}</p>
 
